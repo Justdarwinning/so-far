@@ -626,7 +626,7 @@ var RANGES=[['1w','1W',7,'in 7 days','Past week'],['1m','1M',30,'in 30 days','Pa
 var PROMPTS=['Anything worth keeping from today?','What went right today, even a little?','What helped today?','What did you handle today?','One thing from today that counts?'];
 var VIEWS=['today','so-far','steps'];
 var LOCAL_KEY='sofar.v2', OLD_KEY='sofar.v1', GROUND_KEY='sofar.ground', BACKUP_KEY='sofar.backupAt', BROWSER_KEY='sofar.browserOk';
-var BUILD='202612110944';
+var BUILD='202612110955';
 var VERSION='2.3', VER=2.3, UPDATED='2026-12-11', MAXBOX=14;
 var NOTES=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51];
 
@@ -817,7 +817,7 @@ function normConfig(c){
   if(c.light&&typeof c.light==='object') for(lk in c.light){if(isDate(lk)&&c.light[lk]) light[lk]=1;}
   return{v:2,ver:typeof c.ver==='number'?c.ver:(v2?2:1),since:isDate(c.since)?c.since:today(),steps:steps,checkin:c.checkin!==false,ground:GROUNDS.some(function(g){return g[0]===c.ground;})?c.ground:'auto',
     weekStart:v2&&c.weekStart===1?1:0,sound:c.sound===true,range:RANGES.some(function(r){return r[0]===c.range;})?c.range:'all',scales:scales,light:light,wu:c.wu==='kg'?'kg':'lb',lifts:lifts,
-    alts:{set:aset,mine:mine},games:gm,decks:decks,down:dn,pd:{step:typeof pd.step==='string'?pd.step:'',len:DOWNS.indexOf(pd.len)>=0?pd.len:30},
+    alts:{set:aset,mine:mine},games:gm,decks:decks,down:dn,pd:{step:typeof pd.step==='string'?pd.step:'',len:DOWNS.indexOf(pd.len)>=0?pd.len:30,open:pd.open===true},
     gym:{step:typeof gy.step==='string'?gy.step:'',rest:RESTS.indexOf(gy.rest)>=0?gy.rest:60,rounds:clamp(parseInt(gy.rounds,10)||3,1,12),md:gy.md==='r'?'r':'s'},
     pace:{mode:c.pace&&c.pace.mode==='look'?'look':'breathe',len:c.pace&&PACES.indexOf(c.pace.len)>=0?c.pace.len:60},seen:c.seen&&typeof c.seen==='object'?Object.assign({},c.seen):{}};
 }
@@ -2944,7 +2944,7 @@ function viewSoFar(v){
         add(isec,[h('div',{class:'panel hrs-p'},hb,h('div',{class:'hrs-x','aria-hidden':'true'},h('span',{text:'12 AM'}),h('span',{text:'6 AM'}),h('span',{text:'Noon'}),h('span',{text:'6 PM'}))),
           h('p',{class:'cap',id:'in-peak',text:pk?'Most often between '+hourText(pk.from)+' and '+hourText(pk.from+2)+': '+pk.n+' of '+I.reach+'.':'Spread across the day so far. No one stretch stands out.'})]);
       }else add(isec,h('p',{class:'fine',id:'in-peak',text:'After eight catches, this shows the hours they land in. '+I.reach+' so far.'}));
-      add(isec,h('p',{class:'fine',text:'This only counts the moments So Far sees: the pause, and Caught myself. Your full screen time, hour by hour, is in Settings under Screen Time.'}));
+      add(isec,h('p',{class:'fine',text:'This only counts the moments So Far sees: the pause, and each time you tap what’s behind it. Your full screen time, hour by hour, is in Settings under Screen Time.'}));
     }
     add(v,isec);
   }
@@ -3293,7 +3293,10 @@ function viewSteps(v){
       try{navigator.clipboard.writeText(plink).then(function(){done(true);},function(){done(false);});}catch(e){done(false);}
     }},'Copy')),
     S.pauseCopied?h('p',{class:'fine',role:'status',id:'pause-copied',text:S.pauseCopied}):null,
-    S.pauseHow?h('p',{class:'fine',id:'pause-if',text:'If So Far opens on This week, tap Instead of scrolling. iPhone only passes the link along when So Far is already open in the background. If “Not now” does nothing or shows an error, delete #pause from the end of the link and try again. If that fails too, swap Open URLs for “Go to Home Screen” and open So Far yourself.'}):null,
+    S.pauseHow?h('p',{class:'fine',id:'pause-if',text:'If So Far opens on This week, tap Instead of scrolling. iPhone only passes the link along when So Far is already open in the background, and the switch below covers the times it isn’t. If “Not now” does nothing or shows an error, delete #pause from the end of the link and try again. If that fails too, swap Open URLs for “Go to Home Screen” and open So Far yourself.'}):null,
+    h('div',{class:'panel switchrow'},h('span',{id:'pdo-label',text:'Start on Instead when So Far opens fresh'}),
+      h('button',{class:'switch',type:'button',role:'switch','data-k':'pd-open','aria-checked':String(!!S.config.pd.open),'aria-labelledby':'pdo-label',onclick:function(){S.config.pd.open=!S.config.pd.open;markDirty();render();}})),
+    h('p',{class:'fine',text:'Off, So Far opens on This week as always. On, it opens on Instead, and nothing is logged until you say what’s behind it.'}),
     h('label',{class:'fine',for:'pd-step',text:'A finished phone-down block checks a box on'}),psel,
     h('p',{class:'fine',text:'The block has to run its full length, and be at least as long as any minutes in the step’s name.'}),
     h('p',{class:'fine',text:'So Far can’t see your other apps or read Screen Time. iPhone keeps that in Settings, under Screen Time, where See All App & Website Activity shows it hour by hour.'})));
@@ -3532,7 +3535,7 @@ function boot(){
     }).observe($('view'));
   }
   loadLocal();
-  if(S.config){downCheck();checkPause();}
+  if(S.config){downCheck();if(!checkPause()&&S.config.pd.open&&S.mode==='local'&&!S.install) openInstead();}
   setInterval(function(){if(S.config&&S.mode==='local'&&!document.hidden) downCheck();},30000);
   lastCheck=Date.now();
   setTimeout(lookForUpdate,2500);setTimeout(lookForUpdate,9000);
