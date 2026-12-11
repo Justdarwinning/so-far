@@ -7,7 +7,7 @@ For the harder stretches it has a one-minute breathing pacer (Take a minute), li
 
 It also logs workouts: set by set or in rounds, with a rest timer, your best sets, the total weight you have lifted and a line for each lift. So far keeps your best week and best month, and every step has a page of its own.
 
-For the moments you reach for an app you would rather not open, there is Instead of scrolling. Say what is behind the pull and it deals you something else: one of three short games, your own study cards, two minutes on the thing you have been putting off, a phone-down timer, or a link out to a podcast, music or the news. A one-time Shortcuts automation can put an "On purpose?" pause in front of the apps you pick and open So Far when the answer is no (the steps are in the app, under Steps). So far then shows what time of day the pull tends to show up, from what you log. It cannot read Screen Time.
+For the moments you reach for an app you would rather not open, there is Instead of scrolling. Say what is behind the pull and it deals you something else: one of three short games, your own study cards, two minutes on the thing you have been putting off, a phone-down timer, or a link out to a podcast, music or the news. A one-time Shortcuts automation can put an "On purpose?" pause in front of the apps you pick and open So Far when the answer is no (the steps are in the app, under Steps). So far then shows what time of day the pull tends to show up, from what you log. It cannot read Screen Time. A second shortcut can keep a note of each time those apps open, and pasting that note into Steps adds an hour-by-hour chart of it.
 
 It is a single web page that runs entirely on your own device.
 

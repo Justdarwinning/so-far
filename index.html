@@ -162,6 +162,8 @@ h1,h2,h3{font-family:var(--display);text-wrap:balance}
 .linkrow .input{flex:1;min-width:0;font:14px/1.3 ui-monospace,Menlo,monospace}
 .linkrow .btn{flex:none}
 .hrs-p{padding:14px 12px 10px}
+.desc{min-height:120px;font-size:14.5px;line-height:1.4;resize:none}
+.logt{min-height:96px;font-size:14.5px;line-height:1.4;resize:vertical}
 #gym[hidden]{display:none}
 .gy{align-items:stretch;gap:0;padding-left:0;padding-right:0;padding-bottom:0}
 .gy .st-top{align-self:center;max-width:520px;padding:0 18px 8px;gap:10px}
@@ -628,8 +630,8 @@ var RANGES=[['1w','1W',7,'in 7 days','Past week'],['1m','1M',30,'in 30 days','Pa
 var PROMPTS=['Anything worth keeping from today?','What went right today, even a little?','What helped today?','What did you handle today?','One thing from today that counts?'];
 var VIEWS=['today','so-far','steps'];
 var LOCAL_KEY='sofar.v2', OLD_KEY='sofar.v1', GROUND_KEY='sofar.ground', BACKUP_KEY='sofar.backupAt', BROWSER_KEY='sofar.browserOk';
-var BUILD='202612111042';
-var VERSION='2.3', VER=2.3, UPDATED='2026-12-11', MAXBOX=14;
+var BUILD='202612111132';
+var VERSION='2.4', VER=2.4, UPDATED='2026-12-11', MAXBOX=14;
 var NOTES=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51];
 
 /* ---------- small helpers ---------- */
@@ -785,6 +787,7 @@ function prune(date){
   if(r.b&&!r.b.n) delete r.b;
   if(r.w&&!r.w.length) delete r.w;
   if(r.z&&!r.z.length) delete r.z;
+  if(r.o&&!r.o.length) delete r.o;
   if(!Object.keys(r).length) delete m.d[k];
 }
 function touched(date,lazy){rev++;markDirty(lazy===true);}
@@ -820,7 +823,7 @@ function normConfig(c){
   if(c.light&&typeof c.light==='object') for(lk in c.light){if(isDate(lk)&&c.light[lk]) light[lk]=1;}
   return{v:2,ver:typeof c.ver==='number'?c.ver:(v2?2:1),since:isDate(c.since)?c.since:today(),steps:steps,checkin:c.checkin!==false,ground:GROUNDS.some(function(g){return g[0]===c.ground;})?c.ground:'auto',
     weekStart:v2&&c.weekStart===1?1:0,sound:c.sound===true,range:RANGES.some(function(r){return r[0]===c.range;})?c.range:'all',scales:scales,light:light,wu:c.wu==='kg'?'kg':'lb',lifts:lifts,
-    alts:{set:aset,mine:mine,web:aweb},games:gm,decks:decks,down:dn,pd:{step:typeof pd.step==='string'?pd.step:'',len:DOWNS.indexOf(pd.len)>=0?pd.len:30,open:pd.open===true},
+    alts:{set:aset,mine:mine,web:aweb},games:gm,decks:decks,down:dn,pd:{step:typeof pd.step==='string'?pd.step:'',len:DOWNS.indexOf(pd.len)>=0?pd.len:30,open:pd.open===true,apps:typeof pd.apps==='string'?pd.apps.replace(/[\r\n]+/g,' ').trim().slice(0,80):''},
     gym:{step:typeof gy.step==='string'?gy.step:'',rest:RESTS.indexOf(gy.rest)>=0?gy.rest:60,rounds:clamp(parseInt(gy.rounds,10)||3,1,12),md:gy.md==='r'?'r':'s'},
     pace:{mode:c.pace&&c.pace.mode==='look'?'look':'breathe',len:c.pace&&PACES.indexOf(c.pace.len)>=0?c.pace.len:60},seen:c.seen&&typeof c.seen==='object'?Object.assign({},c.seen):{}};
 }
@@ -831,9 +834,63 @@ function normMonth(m){
     var r=src[k];
     if(r.w!==undefined){var w=normW(r.w);if(w) r.w=w; else delete r.w;}
     if(r.z!==undefined){var z=normZ(r.z);if(z) r.z=z; else delete r.z;}
+    if(r.o!==undefined){var oo=normO(r.o);if(oo) r.o=oo; else delete r.o;}
     d[k]=r;
   }
   return{v:1,d:d};
+}
+/* times of day the chosen apps were opened, from a pasted phone log: minutes of the day, each once, in order */
+function normO(o){
+  if(!Array.isArray(o)) return null;
+  var seen={},out=[];
+  o.forEach(function(m){m=parseInt(m,10);if(m>=0&&m<1440&&!seen[m]){seen[m]=1;out.push(m);}});
+  out.sort(function(a,b){return a-b;});
+  return out.length?out.slice(0,600):null;
+}
+var MONTHS={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+/* A pasted phone log: one line for each time an app was opened. Reads the usual ways a phone writes a date and a time;
+   a line with no date in it (the note's title, say) is passed over, and one that can't be read is counted. */
+function parseLog(text){
+  var out=[],bad=0,seen={},T=/[ T,]+(?:at )?(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*(am|pm|a\.m\.|p\.m\.)?/.source;
+  var A=new RegExp('(\\d{4})-(\\d{1,2})-(\\d{1,2})'+T,'i'),B=new RegExp('(\\d{1,2})/(\\d{1,2})/(\\d{2,4})'+T,'i'),
+    C=new RegExp('([a-z]{3,9})\\.? (\\d{1,2})(?:st|nd|rd|th)?,? (\\d{4})'+T,'i'),D=new RegExp('(\\d{1,2})(?:st|nd|rd|th)? ([a-z]{3,9})\\.?,? (\\d{4})'+T,'i');
+  String(text||'').replace(/[   ]/g,' ').split(/\r?\n/).forEach(function(line){
+    line=line.trim();if(!line) return;
+    var m,y,mo,d,hh,mi,ap;
+    if((m=A.exec(line))){y=+m[1];mo=+m[2];d=+m[3];}
+    else if((m=B.exec(line))){mo=+m[1];d=+m[2];y=+m[3];if(mo>12&&d<=12){var sw=mo;mo=d;d=sw;}if(y<100) y+=2000;}
+    else if((m=C.exec(line))){mo=MONTHS[m[1].slice(0,3).toLowerCase()]||0;d=+m[2];y=+m[3];}
+    else if((m=D.exec(line))){d=+m[1];mo=MONTHS[m[2].slice(0,3).toLowerCase()]||0;y=+m[3];}
+    else{if(/\d{1,2}[:.]\d{2}/.test(line)) bad++;return;}
+    hh=+m[4];mi=+m[5];ap=m[6]?m[6].charAt(0).toLowerCase():'';
+    if(ap==='p'&&hh<12) hh+=12;
+    if(ap==='a'&&hh===12) hh=0;
+    var dt=new Date(y,mo-1,d);
+    if(!(y>=2020&&y<=2100&&mo>=1&&mo<=12&&d>=1&&d<=31&&hh<24&&mi<60)||dt.getMonth()!==mo-1){bad++;return;}
+    var date=ymd(dt),key=date+' '+(hh*60+mi);
+    if(seen[key]) return;
+    seen[key]=1;out.push({date:date,min:hh*60+mi});
+  });
+  return{times:out,bad:bad};
+}
+function addLog(list){
+  var added=0,had=0,touched2={};
+  list.forEach(function(x){
+    var r=day(x.date,true);r.o=r.o||[];
+    if(r.o.indexOf(x.min)>=0){had++;return;}
+    if(r.o.length>=600) return;
+    r.o.push(x.min);added++;touched2[x.date]=r;
+  });
+  for(var k in touched2) touched2[k].o.sort(function(a,b){return a-b;});
+  if(added){rev++;markDirty();}
+  return{added:added,had:had};
+}
+function clearLog(){
+  Object.keys(S.months).forEach(function(mk){
+    var d=S.months[mk].d||{};
+    Object.keys(d).forEach(function(dd){if(d[dd]&&d[dd].o){delete d[dd].o;if(!Object.keys(d[dd]).length) delete d[dd];}});
+  });
+  rev++;markDirty();
 }
 /* moments with the phone on a day: [minute of the day, what (c: caught it, p: the pause sent him here, s: did something else, d: phone-down block), detail, detail] */
 function normZ(z){
@@ -898,7 +955,7 @@ function loadLocal(){
   S.mode='local';rev++;
   if(S.config&&(old||S.config.ver<VER)){
     if(old) S.config.seen['news-2']='show';
-    else{if(S.config.ver<2.1) S.config.seen['news-3']='show';if(S.config.ver<2.2) S.config.seen['news-4']='show';S.config.seen['news-5']='show';}
+    else{if(S.config.ver<2.1) S.config.seen['news-3']='show';if(S.config.ver<2.2) S.config.seen['news-4']='show';if(S.config.ver<2.3) S.config.seen['news-5']='show';S.config.seen['news-6']='show';}
     S.config.ver=VER;
     markAllSeen();markDirty();
   }
@@ -1108,12 +1165,14 @@ function gyStale(){
 /* ---------- Instead: what the log adds up to ---------- */
 function inst(){
   if(icache.rev===rev) return icache;
-  var o={rev:rev,caught:0,swaps:0,blocks:0,mins:0,hr:[],reach:0,today:0,days:0,by:{},why:{},tagged:0},t=today(),i;
-  for(i=0;i<24;i++) o.hr.push(0);
+  var o={rev:rev,caught:0,swaps:0,blocks:0,mins:0,hr:[],reach:0,today:0,days:0,by:{},why:{},tagged:0,opens:0,oh:[],odays:0,ofrom:'',oto:''},t=today(),i;
+  for(i=0;i<24;i++){o.hr.push(0);o.oh.push(0);}
   Object.keys(S.months).forEach(function(mk){
     var d=S.months[mk].d||{},dd;
     for(dd in d){
-      var z=d[dd]&&d[dd].z;if(!z) continue;
+      var z=d[dd]&&d[dd].z,op=d[dd]&&d[dd].o,date=mk+'-'+dd;
+      if(op&&op.length){o.odays++;o.opens+=op.length;op.forEach(function(m){o.oh[Math.floor(m/60)]++;});if(!o.ofrom||date<o.ofrom) o.ofrom=date;if(date>o.oto) o.oto=date;}
+      if(!z) continue;
       o.days++;
       z.forEach(function(e){
         if(e[1]==='c'||e[1]==='p'){o.caught++;o.reach++;o.hr[Math.floor(e[0]/60)]++;if(mk+'-'+dd===t) o.today++;if(e[2]){o.why[e[2]]=(o.why[e[2]]||0)+1;o.tagged++;}}
@@ -1127,6 +1186,9 @@ function inst(){
   for(i=0;i<24;i++){var n=o.hr[i]+o.hr[(i+1)%24];if(n>best){best=n;at=i;}}
   /* said only when it clearly stands out: a quarter of all catches inside two hours */
   o.peak=o.reach>=8&&best>=3&&best>=o.reach/4?{from:at,n:best}:null;
+  best=-1;at=0;
+  for(i=0;i<24;i++){var n2=o.oh[i]+o.oh[(i+1)%24];if(n2>best){best=n2;at=i;}}
+  o.opeak=o.opens>=8&&best>=3&&best>=o.opens/4?{from:at,n:best}:null;
   icache=o;return o;
 }
 function logZ(kind,a,b,date,min){
@@ -2526,7 +2588,7 @@ function applyBackup(b,replace){
   if(replace||!S.config){
     S.config=b.config;S.months=b.months;S.config.down=null;
     /* a what-is-new note that was still waiting when the backup was made has nothing to say here */
-    ['news-2','news-3','news-4','news-5'].forEach(function(k){if(S.config.seen[k]==='show') S.config.seen[k]=today();});
+    ['news-2','news-3','news-4','news-5','news-6'].forEach(function(k){if(S.config.seen[k]==='show') S.config.seen[k]=today();});
   }
   else{
     var have={};S.config.steps.forEach(function(s){have[s.id]=1;});
@@ -2539,6 +2601,7 @@ function applyBackup(b,replace){
         if(x.c) a.c=Object.assign({},x.c,a.c);
         if(x.k&&!a.k) a.k=x.k;
         if(x.b&&!a.b) a.b=x.b;
+        if(x.o){a.o=normO((a.o||[]).concat(x.o))||[];}
         if(x.z){a.z=a.z||[];x.z.forEach(function(e){var key=JSON.stringify(e);if(!a.z.some(function(y){return JSON.stringify(y)===key;})) a.z.push(e);});}
         if(x.w){a.w=a.w||[];x.w.forEach(function(ws){if(!a.w.some(function(y){return y.at===ws.at;})) a.w.push(ws);});}}
     }
@@ -2707,7 +2770,9 @@ function viewWeek(v){
     lvChip(D)));
   if(cfg.seen['news-2']==='show') add(v,h('p',{class:'notice',role:'status'},'So Far has a new look. Your boxes come back fresh every '+resetDay+', and So far now has your level and a rising chart. Everything you logged came with you. ',
     h('button',{class:'link',type:'button','data-k':'news-ok',onclick:function(){cfg.seen['news-2']=t;markDirty();render();}},'Got it')));
-  if(cfg.seen['news-5']==='show') add(v,h('p',{class:'notice',role:'status'},'New here: Instead of scrolling. Three short games, study cards, a two-minute start on the thing you’re avoiding and a phone-down timer. Your phone can also check with you before it opens certain apps: Steps shows how. ',
+  if(cfg.seen['news-6']==='show') add(v,h('p',{class:'notice',role:'status'},'New here: a phone log. A shortcut can note the time whenever the apps you pick open, and So far shows the hours. The setup in Steps is now two descriptions you paste into the Shortcuts app. ',
+    h('button',{class:'link',type:'button','data-k':'news6-ok',onclick:function(){cfg.seen['news-6']=t;markDirty();render();}},'Got it')));
+  else if(cfg.seen['news-5']==='show') add(v,h('p',{class:'notice',role:'status'},'New here: Instead of scrolling. Three short games, study cards, a two-minute start on the thing you’re avoiding and a phone-down timer. Your phone can also check with you before it opens certain apps: Steps shows how. ',
     h('button',{class:'link',type:'button','data-k':'news5-ok',onclick:function(){cfg.seen['news-5']=t;markDirty();render();}},'Got it')));
   else if(cfg.seen['news-4']==='show') add(v,h('p',{class:'notice',role:'status'},'New here: Log a workout, set by set or in rounds. So far now keeps your bests, the weight you’ve lifted and a line for each lift, and every step has its own page. ',
     h('button',{class:'link',type:'button','data-k':'news4-ok',onclick:function(){cfg.seen['news-4']=t;markDirty();render();}},'Got it')));
@@ -2955,7 +3020,7 @@ function viewSoFar(v){
   }
   /* instead of scrolling */
   var I=inst(),gb=GAMES.filter(function(g){return cfg.games[g[0]].b>0;});
-  if(I.days||gb.length){
+  if(I.days||gb.length||I.opens){
     var isec=h('section',{class:'sec',id:'sec-instead'},h('h2',{text:'Instead of scrolling'})),ikv=h('div',{class:'panel kv'});
     function irow(k,val,key){add(ikv,h('div',{'data-k':key},h('span',{text:k}),h('b',{text:val})));}
     if(I.reach) irow('Caught the pull',plural(I.reach,'time'),'in-reach');
@@ -2984,6 +3049,18 @@ function viewSoFar(v){
           h('p',{class:'cap',id:'in-peak',text:pk?'Most often between '+hourText(pk.from)+' and '+hourText(pk.from+2)+': '+pk.n+' of '+I.reach+'.':'Spread across the day so far. No one stretch stands out.'})]);
       }else add(isec,h('p',{class:'fine',id:'in-peak',text:'After eight catches, this shows the hours they land in. '+I.reach+' so far.'}));
       add(isec,h('p',{class:'fine',text:'This only counts the moments So Far sees: the pause, and each time you tap what’s behind it. Your full screen time, hour by hour, is in Settings under Screen Time.'}));
+    }
+    if(I.opens){
+      add(isec,h('h3',{class:'subh',text:'When those apps open'}));
+      if(I.opens>=8){
+        var otop=1,ob=h('div',{class:'hrs',id:'in-ohrs',role:'img','aria-label':'App opens by hour of the day',style:{'--c':'var(--mark)'}}),opk=I.opeak;
+        I.oh.forEach(function(n){if(n>otop) otop=n;});
+        I.oh.forEach(function(n,i){add(ob,h('i',{class:n?'on':null,style:{height:n?Math.max(10,Math.round(n/otop*100))+'%':'3px'},title:hourText(i)+': '+n}));});
+        add(isec,[h('div',{class:'panel hrs-p'},ob,h('div',{class:'hrs-x','aria-hidden':'true'},h('span',{text:'12 AM'}),h('span',{text:'6 AM'}),h('span',{text:'Noon'}),h('span',{text:'6 PM'}))),
+          h('p',{class:'cap',id:'in-opeak',text:opk?'Most often between '+hourText(opk.from)+' and '+hourText(opk.from+2)+': '+opk.n+' of '+I.opens+'.':'Spread across the day so far. No one stretch stands out.'})]);
+      }else add(isec,h('p',{class:'fine',id:'in-opeak',text:'The hours show after eight opens. '+I.opens+' so far.'}));
+      var ospan=daysBetween(I.ofrom,I.oto)+1;
+      add(isec,h('p',{class:'fine',id:'in-osum',text:'From your Phone log: '+plural(I.opens,'open')+' on '+plural(I.odays,'day')+', '+shortDate(I.ofrom)+(I.oto!==I.ofrom?' to '+shortDate(I.oto):'')+'.'+(ospan>=3?' About '+fmt1(I.opens/ospan)+' a day.':'')+' Paste the note again in Steps to bring it up to date.'}));
     }
     add(v,isec);
   }
@@ -3313,30 +3390,77 @@ function viewSteps(v){
   add(psel,h('option',{value:'none',text:'No box'}));
   steps.forEach(function(x){if(!x.retired&&x.kind==='do') add(psel,h('option',{value:x.id,text:stepName(x)}));});
   psel.value=ps?ps.id:'none';
-  var plink=pauseLink(),pin=h('input',{id:'pause-link',class:'input',type:'text',readonly:true,'aria-label':'The link for the Open URLs action',onfocus:function(e){try{e.target.select();}catch(x){}}});
+  var plink=pauseLink(),apps=S.config.pd.apps||'Instagram',I2=inst();
+  /* what to tell the Shortcuts app: iOS 27 builds a shortcut, trigger included, from a description */
+  var d1='When I open '+apps+', show a menu that asks "On purpose?" with two options: "Not now" and "Yes, on purpose".\nIf I choose "Yes, on purpose", do nothing.\nIf I choose "Not now", open this URL exactly as written: '+plink+'\nRun it automatically, without asking me to confirm. Name the shortcut On purpose.';
+  var d2='When I open '+apps+', add a new line to the end of my note called Phone log with the current date and time, written like 2027-01-31 21:40 (year, month, day, then 24-hour time).\nRun it automatically, without asking me to confirm and without showing anything. Name the shortcut Phone log.';
+  function copyBtn(key,text,label){
+    return h('button',{class:'btn ghost',type:'button','data-k':key,style:{alignSelf:'flex-start'},onclick:function(){
+      function done(ok){S.pauseCopied={k:key,ok:ok};render();}
+      try{navigator.clipboard.writeText(text).then(function(){done(true);},function(){done(false);});}catch(e){done(false);}
+    }},label);
+  }
+  function copied(key){var c=S.pauseCopied;return c&&c.k===key?h('p',{class:'fine',role:'status',id:key+'-msg',text:c.ok?'Copied.':'Couldn’t copy it. Press and hold the text to copy it.'}):null;}
+  function desc(id,text){
+    var ta=h('textarea',{id:id,class:'input desc',readonly:true,'aria-label':'Description to paste into Shortcuts',onfocus:function(e){try{e.target.select();}catch(x){}}});
+    ta.value=text;
+    /* tall enough to show all of it, whatever the width */
+    setTimeout(function(){try{ta.style.height='auto';ta.style.height=(ta.scrollHeight+6)+'px';}catch(e){}},0);
+    return ta;
+  }
+  var ai=h('input',{id:'pd-apps',class:'input',type:'text',maxlength:'80',autocomplete:'off',placeholder:'Instagram','aria-label':'Apps to ask about',
+    onchange:function(e){S.config.pd.apps=e.target.value.replace(/\s+/g,' ').trim().slice(0,80);markDirty();render();}});
+  ai.value=S.config.pd.apps||'';
+  var pin=h('input',{id:'pause-link',class:'input',type:'text',readonly:true,'aria-label':'The link for the Open URLs action',onfocus:function(e){try{e.target.select();}catch(x){}}});
   pin.value=plink;
   var how=S.pauseHow?h('ol',{class:'panel how',id:'pause-how'},
-    h('li',{text:'Open the Shortcuts app. It comes with every iPhone: search for it if you don’t see it. Tap Automation at the bottom.'}),
+    h('li',{text:'Open the Shortcuts app and tap New Shortcut (the plus). A box asks what you want the shortcut to do.'}),
+    h('li',{text:'Paste the first description into that box and send it. Shortcuts builds it and lists the steps it made.'}),
+    h('li',{text:'Find the step that opens a link and check it matches the link in the description, letter for letter. If anything is off, use “Describe a change” to say what to fix.'}),
+    h('li',{text:'Try it: open one of those apps. The first time, allow whatever the phone asks about. The menu should appear, and “Not now” should open So Far.'}),
+    h('li',{text:'For the time log, first make an empty note in the Notes app called Phone log. Then give Shortcuts the second description the same way.'}),
+    h('li',{text:'Now and then, open that note, copy all of it, and paste it under Phone log below.'})):null;
+  var hand=S.pauseHow&&S.pauseHand?[h('ol',{class:'panel how',id:'pause-hand'},
+    h('li',{text:'Open the Shortcuts app and tap Automation at the bottom.'}),
     h('li',{text:'Tap New Automation (or the plus at the top right), then choose App from the list.'}),
     h('li',{text:'Tap Choose, tick the apps you want it to ask about, and tap Done. Keep “Is Opened” ticked, pick “Run Immediately”, and tap Next.'}),
     h('li',{text:'Tap New Blank Automation, then Add Action. Search for “Choose from Menu” and tap it. Change its prompt to “On purpose?” and rename its two options, One and Two, to “Not now” and “Yes, on purpose”.'}),
     h('li',{text:'Search for “Open URLs” and tap it. It lands at the bottom: press and hold it, and drag it up to sit right under “Not now”. Tap its link field and paste the link below.'}),
-    h('li',{text:'Leave “Yes, on purpose” with nothing under it, and tap Done.'}),
-    h('li',{text:'Try it: open one of those apps. The menu should appear, and “Not now” should open So Far.'})):null;
+    h('li',{text:'Leave “Yes, on purpose” with nothing under it, and tap Done. Then open one of those apps to try it.'})),
+    h('div',{class:'linkrow'},pin,copyBtn('pause-copy',plink,'Copy')),copied('pause-copy')]:null;
+  var lt=h('textarea',{id:'log-text',class:'input logt',placeholder:'Paste the whole Phone log note here','aria-label':'Phone log text',oninput:function(e){S.logText=e.target.value;}});
+  lt.value=S.logText||'';
   add(v,h('section',{class:'sec',id:'sec-pause'},h('h2',{text:'Instead of scrolling'}),
+    h('h3',{class:'subh',text:'Ask before an app opens'}),
     h('p',{class:'fine',id:'pause-what',text:'Your phone can check with you before it opens the apps you pick. Say you tap Instagram: before it shows, a small menu asks “On purpose?” Tap “Not now” and So Far opens instead. Tap “Yes, on purpose” and Instagram opens as usual.'}),
-    h('p',{class:'fine',text:'So Far can’t do that part by itself, because iPhone doesn’t let one app step in front of another. Apple’s Shortcuts app can, so it is set up there, once. It takes about five minutes, and it is optional: everything else here works without it.'}),
-    h('button',{class:'link',type:'button','data-k':'pause-how','aria-expanded':String(!!S.pauseHow),style:{alignSelf:'flex-start'},onclick:function(){S.pauseHow=!S.pauseHow;render();}},S.pauseHow?'Hide the steps':'Show the steps'),
+    h('p',{class:'fine',text:'So Far can’t do that part by itself, because iPhone doesn’t let one app step in front of another. Apple’s Shortcuts app can, and it will build the shortcut from a description: copy the ones below and paste them in. It is optional: everything else here works without it.'}),
+    h('label',{class:'fine',for:'pd-apps',text:'Which apps should it ask about? Write them as you would say them.'}),ai,
+    h('p',{class:'fine',text:'First description: the check.'}),desc('desc-check',d1),copyBtn('copy-check',d1,'Copy the first description'),copied('copy-check'),
+    h('p',{class:'fine',text:'Second description, if you want it: note the time whenever one of them opens.'}),desc('desc-log',d2),copyBtn('copy-log',d2,'Copy the second description'),copied('copy-log'),
+    h('button',{class:'link',type:'button','data-k':'pause-how','aria-expanded':String(!!S.pauseHow),style:{alignSelf:'flex-start'},onclick:function(){S.pauseHow=!S.pauseHow;render();}},S.pauseHow?'Hide the steps':'Where to paste them'),
     how,
-    h('div',{class:'linkrow'},pin,h('button',{class:'btn ghost',type:'button','data-k':'pause-copy',onclick:function(){
-      function done(ok){S.pauseCopied=ok?'Copied. Paste it into Open URLs.':'Couldn’t copy it. Press and hold the link to copy it.';render();if(!ok){var el=$('pause-link');if(el) try{el.focus();el.select();}catch(e){}}}
-      try{navigator.clipboard.writeText(plink).then(function(){done(true);},function(){done(false);});}catch(e){done(false);}
-    }},'Copy')),
-    S.pauseCopied?h('p',{class:'fine',role:'status',id:'pause-copied',text:S.pauseCopied}):null,
-    S.pauseHow?h('p',{class:'fine',id:'pause-if',text:'If So Far opens on This week, tap Instead of scrolling. iPhone only passes the link along when So Far is already open in the background, and the switch below covers the times it isn’t. If “Not now” does nothing or shows an error, delete #pause from the end of the link and try again. If that fails too, swap Open URLs for “Go to Home Screen” and open So Far yourself.'}):null,
+    S.pauseHow?h('p',{class:'fine',id:'pause-if',text:'If So Far opens on This week, tap Instead of scrolling. iPhone only passes the link along when So Far is already open in the background, and the switch below covers the times it isn’t. If “Not now” does nothing or shows an error, tell Shortcuts to change the link to the same one without #pause at the end. If that fails too, ask it to go to the Home Screen instead.'}):null,
+    S.pauseHow?h('button',{class:'link',type:'button','data-k':'pause-hand','aria-expanded':String(!!S.pauseHand),style:{alignSelf:'flex-start'},onclick:function(){S.pauseHand=!S.pauseHand;render();}},S.pauseHand?'Hide the by-hand steps':'No box to describe a shortcut? Build it by hand'):null,
+    hand,
     h('div',{class:'panel switchrow'},h('span',{id:'pdo-label',text:'Start on Instead when So Far opens fresh'}),
       h('button',{class:'switch',type:'button',role:'switch','data-k':'pd-open','aria-checked':String(!!S.config.pd.open),'aria-labelledby':'pdo-label',onclick:function(){S.config.pd.open=!S.config.pd.open;markDirty();render();}})),
     h('p',{class:'fine',text:'Off, So Far opens on This week as always. On, it opens on Instead, and nothing is logged until you say what’s behind it.'}),
+    h('h3',{class:'subh',id:'log-h',text:'Phone log'}),
+    h('p',{class:'fine',text:'If you set up the second shortcut, your phone keeps a note with the time of every open. Paste that note here and So far shows what time of day they happen. Pasting it again later only adds what’s new.'}),
+    lt,
+    h('button',{class:'btn ghost',type:'button','data-k':'log-add',style:{alignSelf:'flex-start'},onclick:function(){
+      var got=parseLog(S.logText||''),res;
+      if(!got.times.length){S.logMsg=got.bad?'None of those lines had a date and a time So Far could read.':'Paste the note first.';render();return;}
+      res=addLog(got.times);S.logText='';S.logAsk=false;
+      S.logMsg=(res.added?'Added '+plural(res.added,'new time')+'.':'Nothing new in there.')+(res.had?' '+res.had+' '+(res.had===1?'was':'were')+' already here.':'')+(got.bad?' '+plural(got.bad,'line')+' couldn’t be read.':'');
+      render();
+    }},'Add to the chart'),
+    S.logMsg?h('p',{class:'fine',role:'status',id:'log-msg',text:S.logMsg}):null,
+    I2.opens?(S.logAsk?h('div',{class:'confirm',role:'alertdialog','aria-label':'Remove the phone log'},h('p',{text:'Remove all '+I2.opens+' times from So Far? The note on your phone stays as it is.'}),
+        h('div',null,h('button',{class:'btn ghost',type:'button','data-k':'log-keep',onclick:function(){S.logAsk=false;render();}},'Keep them'),
+          h('button',{class:'btn danger',type:'button','data-k':'log-clear-yes',onclick:function(){clearLog();S.logAsk=false;S.logMsg='Removed.';render();}},'Remove')))
+      :h('button',{class:'link',type:'button','data-k':'log-clear',style:{alignSelf:'flex-start'},onclick:function(){S.logAsk=true;S.logMsg=null;render();}},'Remove the '+plural(I2.opens,'time')+' added so far')):null,
+    h('h3',{class:'subh',text:'Phone down'}),
     h('label',{class:'fine',for:'pd-step',text:'A finished phone-down block checks a box on'}),psel,
     h('p',{class:'fine',text:'The block has to run its full length, and be at least as long as any minutes in the step’s name.'}),
     h('p',{class:'fine',text:'So Far can’t see your other apps or read Screen Time. iPhone keeps that in Settings, under Screen Time, where See All App & Website Activity shows it hour by hour.'})));
