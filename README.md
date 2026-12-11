@@ -5,6 +5,8 @@ A small personal tracker. You pick a few small steps. Each one gets boxes to che
 
 For the harder stretches it has a one-minute breathing pacer (Take a minute), light weeks that ask for one box per step and still count as full, and an optional when and why on each step. The check-in can cover up to seven things, and once there are enough days the app lists what tends to go together in your own entries.
 
+It also logs workouts: set by set or in rounds, with a rest timer, your best sets, the total weight you have lifted and a line for each lift. So far keeps your best week and best month, and every step has a page of its own.
+
 It is a single web page that runs entirely on your own device.
 
 - **Install:** open the site in Safari on an iPhone, choose Share, then Add to Home Screen. It opens like an app from there and works offline.
