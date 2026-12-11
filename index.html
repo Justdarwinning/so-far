@@ -602,11 +602,13 @@ var ALTS=[
   ['start','Start the thing','Two minutes on what you’ve been putting off.','t','start',1],
   ['down','Phone down','Set a timer and put it down.','t','down',1],
   ['steady','Take a minute','Breathe, or look around.','t','steady',1],
-  ['l-podcasts','A podcast','Opens Podcasts.','l','podcasts://',1],
-  ['l-music','Music','Opens Music.','l','music://',1],
+  /* a target with several addresses lists the app's own links first and its web address last: see inProbe */
+  ['l-npr','A podcast','Opens NPR.','l','npr:// nprone:// https://www.npr.org/',1,'Podcast: NPR'],
+  ['l-podcasts','A podcast','Opens Apple Podcasts.','l','podcasts://',0,'Podcast: Apple Podcasts'],
+  ['l-spotify','Music','Opens Spotify.','l','spotify://',1,'Music: Spotify'],
+  ['l-music','Music','Opens Apple Music.','l','music://',0,'Music: Apple Music'],
   ['l-ap','AP News','Two stories, then stop.','l','https://apnews.com/',1],
   ['l-msg','Text someone','Opens Messages.','l','sms:',1],
-  ['l-spotify','Spotify','Opens Spotify.','l','spotify://',0],
   ['l-books','A book','Opens Books.','l','ibooks://',0],
   ['l-duo','Language practice','Opens Duolingo.','l','duolingo://',0]
 ];
@@ -619,14 +621,14 @@ var SHAPES=[['M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17z','cobalt'],['M4.5 4.5h1
 var SWAP='M4 8h13l-3-3M20 16H7l3 3', PREV='M14.5 6l-6 6 6 6';
 /* what was behind the pull, and what tends to fit each one */
 var WHYS=[['s','Stressed'],['a','Avoiding something'],['b','On a break'],['o','Just habit']];
-var WHY_FIT={s:['steady','down','l-music','l-msg'],a:['start'],b:['g-grid','g-pairs','g-sums','l-podcasts','l-music','l-ap','l-spotify','l-books','l-duo']};
+var WHY_FIT={s:['steady','down','l-spotify','l-music','l-msg'],a:['start'],b:['g-grid','g-pairs','g-sums','l-npr','l-podcasts','l-spotify','l-music','l-ap','l-books','l-duo']};
 function whyName(c){for(var i=0;i<WHYS.length;i++){if(WHYS[i][0]===c) return WHYS[i][1];}return'';}
 var DUMB='M3.5 9.5v5M6.5 7v10M17.5 7v10M20.5 9.5v5M6.5 12h11', NEXT='M9 6l6 6-6 6', CROSS='M6 6l12 12M18 6L6 18';
 var RANGES=[['1w','1W',7,'in 7 days','Past week'],['1m','1M',30,'in 30 days','Past month'],['3m','3M',91,'in 3 months','Past 3 months'],['1y','1Y',365,'in a year','Past year'],['all','All',0,'','Everything']];
 var PROMPTS=['Anything worth keeping from today?','What went right today, even a little?','What helped today?','What did you handle today?','One thing from today that counts?'];
 var VIEWS=['today','so-far','steps'];
 var LOCAL_KEY='sofar.v2', OLD_KEY='sofar.v1', GROUND_KEY='sofar.ground', BACKUP_KEY='sofar.backupAt', BROWSER_KEY='sofar.browserOk';
-var BUILD='202612110955';
+var BUILD='202612111042';
 var VERSION='2.3', VER=2.3, UPDATED='2026-12-11', MAXBOX=14;
 var NOTES=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51];
 
@@ -803,8 +805,9 @@ function normConfig(c){
   });
   var lifts=(Array.isArray(c.lifts)?c.lifts:[]).filter(function(l){return l&&typeof l.id==='string'&&l.id&&typeof l.n==='string'&&l.n.trim();}).map(function(l){return{id:l.id,n:l.n.trim().slice(0,40),k:l.k==='r'||l.k==='t'?l.k:'w',p:l.p===2?2:1};});
   var gy=c.gym&&typeof c.gym==='object'?c.gym:{};
-  var al=c.alts&&typeof c.alts==='object'?c.alts:{},aset={},gm={},ak,pd=c.pd&&typeof c.pd==='object'?c.pd:{};
+  var al=c.alts&&typeof c.alts==='object'?c.alts:{},aset={},aweb={},gm={},ak,pd=c.pd&&typeof c.pd==='object'?c.pd:{};
   if(al.set&&typeof al.set==='object') for(ak in al.set){if(altOf(ak)) aset[ak]=al.set[ak]?1:0;}
+  if(al.web&&typeof al.web==='object') for(ak in al.web){if(altOf(ak)&&al.web[ak]) aweb[ak]=1;}
   var mine=(Array.isArray(al.mine)?al.mine:[]).filter(function(x){return x&&typeof x.id==='string'&&x.id&&typeof x.n==='string'&&x.n.trim();}).slice(0,40)
     .map(function(x){return{id:x.id,n:x.n.trim().slice(0,50),u:safeLink(x.u)};});
   GAMES.forEach(function(g){var x=c.games&&c.games[g[0]];gm[g[0]]={b:x&&x.b>0?+x.b:0,n:x&&x.n>0?Math.floor(x.n):0};});
@@ -817,7 +820,7 @@ function normConfig(c){
   if(c.light&&typeof c.light==='object') for(lk in c.light){if(isDate(lk)&&c.light[lk]) light[lk]=1;}
   return{v:2,ver:typeof c.ver==='number'?c.ver:(v2?2:1),since:isDate(c.since)?c.since:today(),steps:steps,checkin:c.checkin!==false,ground:GROUNDS.some(function(g){return g[0]===c.ground;})?c.ground:'auto',
     weekStart:v2&&c.weekStart===1?1:0,sound:c.sound===true,range:RANGES.some(function(r){return r[0]===c.range;})?c.range:'all',scales:scales,light:light,wu:c.wu==='kg'?'kg':'lb',lifts:lifts,
-    alts:{set:aset,mine:mine},games:gm,decks:decks,down:dn,pd:{step:typeof pd.step==='string'?pd.step:'',len:DOWNS.indexOf(pd.len)>=0?pd.len:30,open:pd.open===true},
+    alts:{set:aset,mine:mine,web:aweb},games:gm,decks:decks,down:dn,pd:{step:typeof pd.step==='string'?pd.step:'',len:DOWNS.indexOf(pd.len)>=0?pd.len:30,open:pd.open===true},
     gym:{step:typeof gy.step==='string'?gy.step:'',rest:RESTS.indexOf(gy.rest)>=0?gy.rest:60,rounds:clamp(parseInt(gy.rounds,10)||3,1,12),md:gy.md==='r'?'r':'s'},
     pace:{mode:c.pace&&c.pace.mode==='look'?'look':'breathe',len:c.pace&&PACES.indexOf(c.pace.len)>=0?c.pace.len:60},seen:c.seen&&typeof c.seen==='object'?Object.assign({},c.seen):{}};
 }
@@ -1903,7 +1906,12 @@ function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()
 function linkText(u){var m=/^https?:\/\/([^\/?#]+)/i.exec(u);return m?'Opens '+m[1].replace(/^www\./,'')+'.':'Opens another app.';}
 function inItems(){
   var out=[];
-  ALTS.forEach(function(a){if(altOn(a[0])) out.push({id:a[0],n:a[1],d:a[2],k:a[3],u:a[4],grp:a[3]});});
+  ALTS.forEach(function(a){
+    if(!altOn(a[0])) return;
+    var it={id:a[0],n:a[1],d:a[2],k:a[3],u:a[4],grp:a[3]},ways=a[3]==='l'?a[4].split(' '):[];
+    if(ways.length>1){it.web=ways.pop();it.apps=ways;it.u=ways[0];if(S.config.alts.web[it.id]||!isIOS()){it.apps=null;it.u=it.web;it.d=linkText(it.web);}}
+    out.push(it);
+  });
   S.config.alts.mine.forEach(function(x){out.push({id:x.id,n:x.n,d:x.u?linkText(x.u):'One of yours.',k:x.u?'l':'m',u:x.u,mine:true,grp:'m'});});
   return out;
 }
@@ -1972,11 +1980,42 @@ function inRun(it){
 }
 /* a row or a big button that does one of the items: links are real links, so the phone opens them itself */
 function inGo(it,cls,key,kids){
+  if(it.k==='l'&&it.apps) return h('button',{class:cls,type:'button','data-k':key,onclick:function(){inProbe(it);}},kids);
   if(it.k==='l'){
     var web=/^https?:/i.test(it.u);
-    return h('a',{class:cls,href:it.u,target:web?'_blank':null,rel:web?'noopener noreferrer':null,'data-k':key,onclick:function(){logZ('s',it.id);}},kids);
+    return h('a',{class:cls,href:it.u,target:web?'_blank':null,rel:web?'noopener noreferrer':null,'data-k':key,onclick:function(){if(IN) IN.late=null;logZ('s',it.id);}},kids);
   }
   return h('button',{class:cls,type:'button','data-k':key,onclick:function(){inRun(it);}},kids);
+}
+/* An app whose own link isn't certain: try each way in and see whether the phone leaves this page.
+   If it doesn't, the item goes through the app's web address from then on, which hands over to the app when the phone allows it.
+   A phone that asks before opening an app answers late, so a late exit takes the fallback back. */
+function inProbe(it){
+  var g=IN,left=false,ts=[];
+  if(!g||g.probe) return;
+  function stop(){document.removeEventListener('visibilitychange',seen);ts.forEach(function(t){clearTimeout(t);});if(IN===g){g.probe=null;if(g.late===it.id) g.late=null;}}
+  function seen(){
+    if(!document.hidden) return;
+    left=true;
+    if(IN===g&&g.late===it.id){delete S.config.alts.web[it.id];g.note=null;markDirty();stop();if(g.view==='home') paintInstead();}
+  }
+  logZ('s',it.id);g.probe=it.id;g.late=null;g.note='Opening…';
+  if(g.view==='home') paintInstead();
+  document.addEventListener('visibilitychange',seen);
+  it.apps.forEach(function(u,i){
+    if(!i){try{location.href=u;}catch(e){}return;}
+    ts.push(setTimeout(function(){if(!left&&!document.hidden) try{location.href=u;}catch(e){}},i*500));
+  });
+  ts.push(setTimeout(function(){
+    var ok=left||document.hidden;
+    if(IN!==g){stop();return;}
+    if(ok){stop();if(g.note==='Opening…'){g.note=null;if(g.view==='home') paintInstead();}return;}
+    S.config.alts.web[it.id]=1;markDirty();
+    g.probe=null;g.late=it.id;
+    g.note='That didn’t open the app. “'+it.n+'” now goes through '+linkText(it.web).replace(/^Opens /,'').replace(/\.$/,'')+' instead: tap it again.';
+    if(g.view==='home') paintInstead();
+    ts.push(setTimeout(stop,20000));
+  },(it.apps.length-1)*500+900));
 }
 function inBack(){return h('button',{class:'st-back',type:'button','data-k':'in-back','aria-label':'Back to the list',onclick:function(){inHome();}},icon(PREV,18),'Instead');}
 function inHomeView(x){
@@ -2008,13 +2047,13 @@ function inHomeView(x){
     if(any) add(body,h('div',{class:'gy-sec'},h('p',{class:'gy-h',text:gr[1]}),list));
   });
   add(body,[h('button',{class:'btn ghost wide',type:'button','data-k':'in-edit',onclick:function(){IN.view='edit';IN.err=null;IN.note=null;paintInstead();}},'Change this list'),
-    h('p',{class:'gy-fine'},'Want this to come up before an app opens? ',h('button',{class:'link',type:'button','data-k':'in-setup',onclick:function(){closeInstead();S.jump='sec-pause';S.pauseHow=true;go('steps');}},'Set up the pause'))]);
+    h('p',{class:'gy-fine'},'Want your phone to ask “On purpose?” before it opens certain apps? ',h('button',{class:'link',type:'button','data-k':'in-setup',onclick:function(){closeInstead();S.jump='sec-pause';S.pauseHow=true;go('steps');}},'See how'))]);
   return[h('div',{class:'st-top'},h('span',{class:'st-title',text:'Instead'}),x),body];
 }
 function inEditView(){
   var cfg=S.config,body=h('div',{class:'gy-body'}),chips=h('div',{class:'chips',role:'group','aria-label':'What shows up'}),mine=h('div',{class:'gy-list'});
   ALTS.forEach(function(a){
-    add(chips,h('button',{class:'chipb',type:'button','data-k':'ia-'+a[0],'aria-pressed':String(altOn(a[0])),onclick:function(){cfg.alts.set[a[0]]=altOn(a[0])?0:1;markDirty();paintInstead();}},a[1]));
+    add(chips,h('button',{class:'chipb',type:'button','data-k':'ia-'+a[0],'aria-pressed':String(altOn(a[0])),onclick:function(){cfg.alts.set[a[0]]=altOn(a[0])?0:1;delete cfg.alts.web[a[0]];markDirty();paintInstead();}},a[6]||a[1]));
   });
   cfg.alts.mine.forEach(function(m,i){
     add(mine,h('div',{class:'gy-item'},h('span',{class:'gy-row'},h('span',{class:'gy-row-main'},h('b',{text:m.n}),h('small',{text:m.u?m.u:'No link'}))),
@@ -2029,7 +2068,7 @@ function inEditView(){
     h('div',{class:'gy-sec'},h('p',{class:'gy-h',text:'Add your own'}),nn,nu,
       IN.err?h('p',{class:'gy-err',role:'alert',text:IN.err}):null,
       h('button',{class:'btn ghost wide',type:'button','data-k':'in-add',onclick:inAdd},'Add it'),
-      h('p',{class:'gy-fine',text:'The link can be a web address, a show or a playlist copied from its Share button, or an app link. Leave it empty for something you just go and do. A link that does nothing means that app isn’t on this phone.'}))]);
+      h('p',{class:'gy-fine',text:'The link can be a web address, a show or a playlist copied from its Share button, or an app link. Leave it empty for something you just go and do. A link that does nothing means that app isn’t on this phone. Switching one off and on again makes it try the app afresh.'}))]);
   return[h('div',{class:'st-top'},h('span',{class:'st-title',text:'Your Instead list'}),h('button',{class:'gy-fin',type:'button','data-k':'in-edit-done',onclick:function(){inHome();}},'Done')),body];
 }
 function inAdd(){
@@ -2668,7 +2707,7 @@ function viewWeek(v){
     lvChip(D)));
   if(cfg.seen['news-2']==='show') add(v,h('p',{class:'notice',role:'status'},'So Far has a new look. Your boxes come back fresh every '+resetDay+', and So far now has your level and a rising chart. Everything you logged came with you. ',
     h('button',{class:'link',type:'button','data-k':'news-ok',onclick:function(){cfg.seen['news-2']=t;markDirty();render();}},'Got it')));
-  if(cfg.seen['news-5']==='show') add(v,h('p',{class:'notice',role:'status'},'New here: Instead of scrolling. Three short games, study cards, a two-minute start on the thing you’re avoiding and a phone-down timer. You can also put a pause in front of any app: the steps are in Steps. ',
+  if(cfg.seen['news-5']==='show') add(v,h('p',{class:'notice',role:'status'},'New here: Instead of scrolling. Three short games, study cards, a two-minute start on the thing you’re avoiding and a phone-down timer. Your phone can also check with you before it opens certain apps: Steps shows how. ',
     h('button',{class:'link',type:'button','data-k':'news5-ok',onclick:function(){cfg.seen['news-5']=t;markDirty();render();}},'Got it')));
   else if(cfg.seen['news-4']==='show') add(v,h('p',{class:'notice',role:'status'},'New here: Log a workout, set by set or in rounds. So far now keeps your bests, the weight you’ve lifted and a line for each lift, and every step has its own page. ',
     h('button',{class:'link',type:'button','data-k':'news4-ok',onclick:function(){cfg.seen['news-4']=t;markDirty();render();}},'Got it')));
@@ -3277,15 +3316,16 @@ function viewSteps(v){
   var plink=pauseLink(),pin=h('input',{id:'pause-link',class:'input',type:'text',readonly:true,'aria-label':'The link for the Open URLs action',onfocus:function(e){try{e.target.select();}catch(x){}}});
   pin.value=plink;
   var how=S.pauseHow?h('ol',{class:'panel how',id:'pause-how'},
-    h('li',{text:'Open the Shortcuts app and tap Automation at the bottom.'}),
-    h('li',{text:'Tap the plus (or New Automation), then choose App.'}),
-    h('li',{text:'Tap Choose and pick the apps you want a pause in front of. Keep “Is Opened” ticked, pick “Run Immediately”, and tap Next.'}),
-    h('li',{text:'Tap New Blank Automation. Add the action “Choose from Menu”. Make its prompt “On purpose?” and name the two options “Not now” and “Yes, on purpose”.'}),
-    h('li',{text:'Add the action “Open URLs” and drag it under “Not now”. Paste the link below into it.'}),
-    h('li',{text:'Leave “Yes, on purpose” empty, and tap Done.'}),
-    h('li',{text:'Open one of those apps to try it. “Not now” should open So Far.'})):null;
+    h('li',{text:'Open the Shortcuts app. It comes with every iPhone: search for it if you don’t see it. Tap Automation at the bottom.'}),
+    h('li',{text:'Tap New Automation (or the plus at the top right), then choose App from the list.'}),
+    h('li',{text:'Tap Choose, tick the apps you want it to ask about, and tap Done. Keep “Is Opened” ticked, pick “Run Immediately”, and tap Next.'}),
+    h('li',{text:'Tap New Blank Automation, then Add Action. Search for “Choose from Menu” and tap it. Change its prompt to “On purpose?” and rename its two options, One and Two, to “Not now” and “Yes, on purpose”.'}),
+    h('li',{text:'Search for “Open URLs” and tap it. It lands at the bottom: press and hold it, and drag it up to sit right under “Not now”. Tap its link field and paste the link below.'}),
+    h('li',{text:'Leave “Yes, on purpose” with nothing under it, and tap Done.'}),
+    h('li',{text:'Try it: open one of those apps. The menu should appear, and “Not now” should open So Far.'})):null;
   add(v,h('section',{class:'sec',id:'sec-pause'},h('h2',{text:'Instead of scrolling'}),
-    h('p',{class:'fine',text:'Your phone can ask “On purpose?” before the apps you pick, and open So Far when the answer is no. It takes one setup in Apple’s Shortcuts app, about five minutes.'}),
+    h('p',{class:'fine',id:'pause-what',text:'Your phone can check with you before it opens the apps you pick. Say you tap Instagram: before it shows, a small menu asks “On purpose?” Tap “Not now” and So Far opens instead. Tap “Yes, on purpose” and Instagram opens as usual.'}),
+    h('p',{class:'fine',text:'So Far can’t do that part by itself, because iPhone doesn’t let one app step in front of another. Apple’s Shortcuts app can, so it is set up there, once. It takes about five minutes, and it is optional: everything else here works without it.'}),
     h('button',{class:'link',type:'button','data-k':'pause-how','aria-expanded':String(!!S.pauseHow),style:{alignSelf:'flex-start'},onclick:function(){S.pauseHow=!S.pauseHow;render();}},S.pauseHow?'Hide the steps':'Show the steps'),
     how,
     h('div',{class:'linkrow'},pin,h('button',{class:'btn ghost',type:'button','data-k':'pause-copy',onclick:function(){
