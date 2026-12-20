@@ -258,6 +258,15 @@ a.gy-log{display:grid;place-items:center}
 .in-hi{font:800 25px/1.15 var(--display);letter-spacing:-.02em}
 .st-back{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin-left:-10px;padding:0 12px 0 6px;border-radius:12px;color:var(--ink2);font-weight:600}
 .in-note{font-weight:600}
+/* this week's boxes at the top of Instead, for the times the pause brings him in */
+.wk-list{display:flex;flex-direction:column;border-radius:16px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.wk-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:9px 12px 9px 14px;box-shadow:inset 3px 0 0 var(--c)}
+.wk-row+.wk-row{border-top:1px solid var(--line)}
+.wk-name{flex:1 1 104px;min-width:0;display:flex;flex-direction:column;gap:1px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.wk-name small{font-size:13px;font-weight:400;color:var(--ink2)}
+.wk-row .boxes{flex:none;max-width:100%;gap:7px}
+.wk-row .box:not(.plus):not([aria-pressed="true"]){background:color-mix(in srgb,var(--c) 16%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 66%,#fff)}
+.wk-row.done .wk-name{color:var(--ink2)}
 .in-next{font:700 17px/1.2 var(--display);text-align:center}
 .ng{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
 .ng-c{aspect-ratio:1;border-radius:14px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);font:800 22px/1 var(--display);color:var(--ink);text-align:center;font-variant-numeric:tabular-nums}
@@ -630,8 +639,8 @@ var RANGES=[['1w','1W',7,'in 7 days','Past week'],['1m','1M',30,'in 30 days','Pa
 var PROMPTS=['Anything worth keeping from today?','What went right today, even a little?','What helped today?','What did you handle today?','One thing from today that counts?'];
 var VIEWS=['today','so-far','steps'];
 var LOCAL_KEY='sofar.v2', OLD_KEY='sofar.v1', GROUND_KEY='sofar.ground', BACKUP_KEY='sofar.backupAt', BROWSER_KEY='sofar.browserOk';
-var BUILD='202612111132';
-var VERSION='2.4', VER=2.4, UPDATED='2026-12-11', MAXBOX=14;
+var BUILD='202612202245';
+var VERSION='2.5', VER=2.5, UPDATED='2026-12-20', MAXBOX=14;
 var NOTES=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51];
 
 /* ---------- small helpers ---------- */
@@ -730,7 +739,7 @@ function lvT(x){var L=1;while(x>=tT(L+1)) L++;return L;}
 
 /* ---------- state ---------- */
 var S={mode:'loading',config:null,months:{},view:'today',last:false,save:'idle',sheet:null,notesAll:false,medalsAll:false,fx:null,groundHint:null,todayAt:today(),install:false,copy:null,note:null,scrub:null,wk:null,update:false,verNote:null,chartAnim:false,luClose:null,jump:null};
-var rev=0,cache={rev:-1},gcache={rev:-1},icache={rev:-1},lastKey=null,chartRaf=0,lastCheck=0,ST=null,GY=null,gyTimer=0,IN=null,inTimer=0;
+var rev=0,cache={rev:-1},gcache={rev:-1},icache={rev:-1},lastKey=null,chartRaf=0,lastCheck=0,ST=null,GY=null,gyTimer=0,IN=null,inTimer=0,hush=0;
 
 function weekStart(s){var ws=S.config&&S.config.weekStart===1?1:0,d=toDate(s);return addDays(s,-((d.getDay()-ws+7)%7));}
 function selDate(){var t=today();return S.last?addDays(weekStart(t),-1):t;}
@@ -955,7 +964,7 @@ function loadLocal(){
   S.mode='local';rev++;
   if(S.config&&(old||S.config.ver<VER)){
     if(old) S.config.seen['news-2']='show';
-    else{if(S.config.ver<2.1) S.config.seen['news-3']='show';if(S.config.ver<2.2) S.config.seen['news-4']='show';if(S.config.ver<2.3) S.config.seen['news-5']='show';S.config.seen['news-6']='show';}
+    else{if(S.config.ver<2.1) S.config.seen['news-3']='show';if(S.config.ver<2.2) S.config.seen['news-4']='show';if(S.config.ver<2.3) S.config.seen['news-5']='show';if(S.config.ver<2.4) S.config.seen['news-6']='show';S.config.seen['news-7']='show';}
     S.config.ver=VER;
     markAllSeen();markDirty();
   }
@@ -1284,6 +1293,8 @@ function markAllSeen(){
 /* Runs after something was added. Each milestone, level and full week is announced once, ever,
    and one action shows two notes at most. */
 function celebrate(before){
+  /* a box checked from inside Instead is announced when Instead closes, like everything else done in there */
+  if(hush) return;
   var D=derive(),seen=S.config.seen,t=today(),did=false,party=false,q=[],cur=D.weeks.length?D.weeks[D.weeks.length-1]:null;
   var week=!!(cur&&cur.full&&!before.full&&!seen['wk-'+cur.from]);
   if(week){seen['wk-'+cur.from]=t;did=true;party=true;q.push([0,cur.light?'Full light week':'Full week',cur.light?'One of each, and that counts':'Every box checked',{c:'var(--up)',on:'var(--ga)',g:icon(CHECK,18)}]);sWeek();}
@@ -1420,7 +1431,9 @@ function levelUp(L){
 }
 function playFx(){
   var f=S.fx;S.fx=null;if(!f) return;
-  var el=f.k?document.querySelector('[data-k="'+f.k+'"]'):null;
+  /* with Instead showing the week's boxes, the box that was tapped is the one in there */
+  var el=f.k&&IN&&IN.wk?$('instead').querySelector('[data-k="w'+f.k+'"]'):null;
+  if(!el&&f.k) el=document.querySelector('[data-k="'+f.k+'"]');
   if(el){
     if(f.pop!==false) el.classList.add('pop');
     if(f.burst) burst(el,f.color,f.burst);
@@ -1457,11 +1470,12 @@ function closeSteady(){
   if(!st.logged&&st.mode==='breathe'&&st.view==='run'&&st.t0&&performance.now()-st.t0>=Math.max(45000,st.len*750)) logSteady();
   wakeOff();ST=null;
   var root=$('steady');root.replaceChildren();root.hidden=true;try{$('app').inert=false;}catch(e){}
-  var D=derive(),fresh=D.N>st.before.N,quiet=st.felt==='w';
-  if(fresh&&quiet){markAllSeen();markDirty();}
+  /* wkn: boxes checked on Instead before coming here. They are announced with the rest, and are not the point this screen gives */
+  var D=derive(),any=D.N>st.before.N,fresh=D.N-(st.wkn||0)>st.before.N,quiet=st.felt==='w';
+  if((any||fresh)&&quiet){markAllSeen();markDirty();}
   if(fresh&&!quiet) S.fx={k:'steady',pop:false,text:st.from!=null&&D.calm<=st.from?'+1 Focus':'+1 Calm',ring:D.level===st.before.level?st.before.frac:0};
   render();
-  if(fresh&&!quiet) celebrate(st.before);
+  if((any||fresh)&&!quiet) celebrate(st.before);
   if(st.bk){var el=document.querySelector('[data-k="'+st.bk+'"]');if(el) try{el.focus({preventScroll:true});}catch(e){}}
 }
 function finishSteady(){
@@ -1986,7 +2000,8 @@ function inWake(on){
 function openInstead(o){
   if(IN||ST||GY||!S.config) return;
   var back=document.activeElement;
-  IN={view:(o&&o.view)||'home',deal:null,why:null,cur:null,pause:!!(o&&o.pause),pausedAt:0,plays:0,g:null,cs:null,sr:null,lock:null,what:'',note:null,err:null,nn:'',nu:'',dn:'',dt:'',shown:null,pop:null,
+  /* wk: he was brought here from outside the app, so this week's boxes go on top. wkn: boxes checked there, less any taken back */
+  IN={view:(o&&o.view)||'home',deal:null,why:null,cur:null,pause:!!(o&&o.pause),wk:!!(o&&(o.pause||o.wk)),wkn:0,pausedAt:0,plays:0,g:null,cs:null,sr:null,lock:null,what:'',note:null,err:null,nn:'',nu:'',dn:'',dt:'',shown:null,pop:null,
     before:snap(),bk:back&&back.getAttribute?back.getAttribute('data-k'):null};
   if(IN.pause){IN.cur=logZ('p');IN.pausedAt=Date.now();}
   if(IN.view==='down'&&S.config.down&&Date.now()>=S.config.down.at+S.config.down.len*60000) IN.dres=downFinish(false);
@@ -1999,10 +2014,11 @@ function closeInstead(quiet){
   clearInterval(inTimer);inTimer=0;inWake(false);IN=null;
   var root=$('instead');root.replaceChildren();root.hidden=true;try{$('app').inert=false;}catch(e){}
   if(quiet===true) return g;
-  var D=derive(),fresh=D.N>g.before.N;
+  /* boxes checked from the week's list had their pop in here: they count for what gets announced, not for the Focus point */
+  var D=derive(),any=D.N>g.before.N,fresh=D.N-g.wkn>g.before.N;
   if(fresh) S.fx={k:'instead',pop:false,text:'+1 Focus',ring:D.level===g.before.level?g.before.frac:0};
   render();
-  if(fresh) celebrate(g.before);
+  if(any||fresh) celebrate(g.before);
   if(g.bk){var el=document.querySelector('[data-k="'+g.bk+'"]');if(el) try{el.focus({preventScroll:true});}catch(e){}}
   return g;
 }
@@ -2035,7 +2051,7 @@ function inVerb(it){
 function inRun(it){
   if(it.k==='m'){logZ('s',it.id);IN.deal=null;inHome('Good. Go do it. This will be here.');return;}
   if(it.k==='g'){logZ('s',it.id);IN.plays=0;gameStart(it.u);return;}
-  if(it.u==='steady'){logZ('s',it.id);var was=closeInstead(true);openSteady();if(ST&&was){ST.before=was.before;ST.bk=was.bk;ST.from=derive().calm;}return;}
+  if(it.u==='steady'){logZ('s',it.id);var was=closeInstead(true);openSteady();if(ST&&was){ST.before=was.before;ST.bk=was.bk;ST.from=derive().calm;ST.wkn=was.wkn;}return;}
   if(it.u==='cards'){if(S.config.decks.some(function(d){return d.c.length;})){logZ('s','cards');cardsStart(null);IN.view='cards';} else IN.view='decks';IN.err=null;paintInstead();return;}
   if(it.u==='start'){IN.view='start';IN.sr=null;paintInstead();return;}
   if(it.u==='down'){IN.view='down';paintInstead();return;}
@@ -2080,9 +2096,47 @@ function inProbe(it){
   },(it.apps.length-1)*500+900));
 }
 function inBack(){return h('button',{class:'st-back',type:'button','data-k':'in-back','aria-label':'Back to the list',onclick:function(){inHome();}},icon(PREV,18),'Instead');}
+/* This week's boxes, at the top of Instead when the pause (or the start-on-Instead switch) brought him in.
+   A tap does what the same box does on This week. Its pop plays on the box in here, and whatever it adds up to
+   (a full week, a milestone, a level) is said when Instead closes, like everything else done in here. */
+function wkDo(fn){
+  var g=IN;if(!g) return;
+  var n0=derive().N;
+  hush++;
+  try{fn();}finally{hush--;}
+  if(IN!==g) return;
+  g.wkn+=derive().N-n0;
+  paintInstead();playFx();
+}
+function wkSize(n){return n>10?34:n>=7?36:n>4?38:42;}
+function inWeek(){
+  var D=derive(),sel=selDate(),act=S.config.steps.filter(function(s){return !s.retired&&!dormant(s,D.counts);});
+  if(!act.length) return null;
+  var list=h('div',{class:'wk-list'});
+  act.forEach(function(s){
+    var c=colorOf(s),p=periodOf(s,sel),f=need(s,sel),cut=s.kind==='less',days=cut?cutList(s,p):null,n=cut?days.length:countIn(s,p[0],p[1]),done=n>=f,nm=stepName(s);
+    var shown=cut?Math.max(f,n):Math.max(f,Math.min(n,MAXBOX)),extra=!cut&&done&&n<MAXBOX,bs=wkSize(shown+(extra?1:0));
+    var row=h('div',{class:'boxes',role:'group','aria-label':nm+': '+n+' of '+f+(cut?' days':' checked')});
+    for(var i=0;i<shown;i++)(function(i){
+      var on=i<n,half=cut&&on&&days[i].val==='l';
+      add(row,h('button',{class:'box'+(half?' half':''),type:'button','data-k':'wb'+s.id+'-'+i,'aria-pressed':String(on),
+        'aria-label':nm+(cut?', day ':', box ')+(i+1)+(on?(cut?(half?', had less':', went without'):', checked')+'. Tap to undo.':''),
+        onclick:function(){
+          if(!on) wkDo(function(){if(cut) cutAdd(s); else check(s);});
+          else if(!justNow(s.id)) wkDo(function(){if(cut) cutRemove(s); else uncheck(s);});
+        }},on&&!half?icon(CHECK,Math.round(bs*.5)):null));
+    })(i);
+    if(extra) add(row,h('button',{class:'box plus',type:'button','data-k':'wb'+s.id+'-'+shown,'aria-label':'One more: '+nm,onclick:function(){wkDo(function(){check(s);});}},icon(PLUS,Math.round(bs*.36))));
+    if(!cut&&n>shown) add(row,h('span',{class:'more',text:'+'+(n-shown)}));
+    add(list,h('div',{class:'wk-row'+(done?' done':''),style:{'--c':c,'--on':onColor(c),'--bs':bs+'px'}},
+      h('span',{class:'wk-name'},nm,cut?h('small',{text:'days without'}):s.per==='month'?h('small',{text:'this month'}):null),row));
+  });
+  return h('div',{class:'gy-sec',id:'in-week'},h('p',{class:'gy-h',text:'This week'}),list);
+}
 function inHomeView(x){
-  var cfg=S.config,items=inItems(),I=inst(),body=h('div',{class:'gy-body'}),dealt=null;
+  var cfg=S.config,items=inItems(),I=inst(),body=h('div',{class:'gy-body'}),dealt=null,wk=IN.wk?inWeek():null;
   items.forEach(function(it){if(it.id===IN.deal) dealt=it;});
+  if(wk) add(body,wk);
   var chips=h('div',{class:'chips',role:'group','aria-label':'What is behind it'});
   WHYS.forEach(function(w){add(chips,h('button',{class:'chipb',type:'button','data-k':'in-why-'+w[0],'aria-pressed':String(IN.why===w[0]),onclick:function(){inWhy(w[0]);}},w[1]));});
   add(body,h('div',{class:'gy-sec'},
@@ -2416,7 +2470,7 @@ function checkPause(){
   if(ST||GY){if(!again) logZ('p');return true;}
   if(S.luClose) S.luClose();
   if(S.sheet){S.sheet=null;paintSheet();}
-  if(IN){if(!again){IN.cur=logZ('p');IN.why=null;}IN.pause=true;IN.pausedAt=Date.now();if(IN.view==='home'||IN.view==='edit'||IN.view==='decks') inHome(); else paintInstead();}
+  if(IN){if(!again){IN.cur=logZ('p');IN.why=null;}IN.pause=true;IN.wk=true;IN.pausedAt=Date.now();if(IN.view==='home'||IN.view==='edit'||IN.view==='decks') inHome(); else paintInstead();}
   else{S.view='today';S.last=false;render();openInstead({pause:true});}
   return true;
 }
@@ -2588,7 +2642,7 @@ function applyBackup(b,replace){
   if(replace||!S.config){
     S.config=b.config;S.months=b.months;S.config.down=null;
     /* a what-is-new note that was still waiting when the backup was made has nothing to say here */
-    ['news-2','news-3','news-4','news-5','news-6'].forEach(function(k){if(S.config.seen[k]==='show') S.config.seen[k]=today();});
+    ['news-2','news-3','news-4','news-5','news-6','news-7'].forEach(function(k){if(S.config.seen[k]==='show') S.config.seen[k]=today();});
   }
   else{
     var have={};S.config.steps.forEach(function(s){have[s.id]=1;});
@@ -2723,7 +2777,9 @@ function render(){
   lastKey=key;v.scrollTop=top;
   if(fk){var els=v.querySelectorAll('[data-k]');for(var i=0;i<els.length;i++){if(els[i].getAttribute('data-k')===fk){try{els[i].focus({preventScroll:true});}catch(e){}break;}}}
   if(S.jump){var je=$(S.jump);S.jump=null;if(je) try{je.scrollIntoView();}catch(e){}}
-  paintNav();paintStatus();playFx();
+  paintNav();paintStatus();
+  /* a box tapped inside Instead gets its pop there, once that screen has been drawn again */
+  if(!hush) playFx();
 }
 
 function viewStart(v){
@@ -2770,7 +2826,9 @@ function viewWeek(v){
     lvChip(D)));
   if(cfg.seen['news-2']==='show') add(v,h('p',{class:'notice',role:'status'},'So Far has a new look. Your boxes come back fresh every '+resetDay+', and So far now has your level and a rising chart. Everything you logged came with you. ',
     h('button',{class:'link',type:'button','data-k':'news-ok',onclick:function(){cfg.seen['news-2']=t;markDirty();render();}},'Got it')));
-  if(cfg.seen['news-6']==='show') add(v,h('p',{class:'notice',role:'status'},'New here: a phone log. A shortcut can note the time whenever the apps you pick open, and So far shows the hours. The setup in Steps is now two descriptions you paste into the Shortcuts app. ',
+  if(cfg.seen['news-7']==='show') add(v,h('p',{class:'notice',role:'status'},'New here: when “Not now” brings you in, this week’s boxes are at the top of Instead. Check them right there. ',
+    h('button',{class:'link',type:'button','data-k':'news7-ok',onclick:function(){cfg.seen['news-7']=t;markDirty();render();}},'Got it')));
+  else if(cfg.seen['news-6']==='show') add(v,h('p',{class:'notice',role:'status'},'New here: a phone log. A shortcut can note the time whenever the apps you pick open, and So far shows the hours. The setup in Steps is now two descriptions you paste into the Shortcuts app. ',
     h('button',{class:'link',type:'button','data-k':'news6-ok',onclick:function(){cfg.seen['news-6']=t;markDirty();render();}},'Got it')));
   else if(cfg.seen['news-5']==='show') add(v,h('p',{class:'notice',role:'status'},'New here: Instead of scrolling. Three short games, study cards, a two-minute start on the thing you’re avoiding and a phone-down timer. Your phone can also check with you before it opens certain apps: Steps shows how. ',
     h('button',{class:'link',type:'button','data-k':'news5-ok',onclick:function(){cfg.seen['news-5']=t;markDirty();render();}},'Got it')));
@@ -3432,7 +3490,7 @@ function viewSteps(v){
   lt.value=S.logText||'';
   add(v,h('section',{class:'sec',id:'sec-pause'},h('h2',{text:'Instead of scrolling'}),
     h('h3',{class:'subh',text:'Ask before an app opens'}),
-    h('p',{class:'fine',id:'pause-what',text:'Your phone can check with you before it opens the apps you pick. Say you tap Instagram: before it shows, a small menu asks “On purpose?” Tap “Not now” and So Far opens instead. Tap “Yes, on purpose” and Instagram opens as usual.'}),
+    h('p',{class:'fine',id:'pause-what',text:'Your phone can check with you before it opens the apps you pick. Say you tap Instagram: before it shows, a small menu asks “On purpose?” Tap “Not now” and So Far opens instead, with this week’s boxes at the top. Tap “Yes, on purpose” and Instagram opens as usual.'}),
     h('p',{class:'fine',text:'So Far can’t do that part by itself, because iPhone doesn’t let one app step in front of another. Apple’s Shortcuts app can, and it will build the shortcut from a description: copy the ones below and paste them in. It is optional: everything else here works without it.'}),
     h('label',{class:'fine',for:'pd-apps',text:'Which apps should it ask about? Write them as you would say them.'}),ai,
     h('p',{class:'fine',text:'First description: the check.'}),desc('desc-check',d1),copyBtn('copy-check',d1,'Copy the first description'),copied('copy-check'),
@@ -3699,7 +3757,7 @@ function boot(){
     }).observe($('view'));
   }
   loadLocal();
-  if(S.config){downCheck();if(!checkPause()&&S.config.pd.open&&S.mode==='local'&&!S.install) openInstead();}
+  if(S.config){downCheck();if(!checkPause()&&S.config.pd.open&&S.mode==='local'&&!S.install) openInstead({wk:true});}
   setInterval(function(){if(S.config&&S.mode==='local'&&!document.hidden) downCheck();},30000);
   lastCheck=Date.now();
   setTimeout(lookForUpdate,2500);setTimeout(lookForUpdate,9000);
